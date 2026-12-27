@@ -4,8 +4,8 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 import pyfiglet
 
-from db import init_db, save_analysis, list_analyses
-from models import AnalyzeRequest
+from db import init_db, save_analysis, list_analyses, save_event
+from models import AnalyzeRequest, TrackRequest
 
 from config import get_settings
 
@@ -57,6 +57,11 @@ def me(request: Request):
 @app.get("/api/history")
 def history(request: Request):
     return list_analyses(request.state.session_id)
+
+@app.post("/api/track")
+def track(req: TrackRequest, request: Request):
+    save_event(req.event, req.props, request.state.session_id)
+    return {"ok": True}
 
 @app.post("/api/analyze")
 def analyze(req: AnalyzeRequest, request: Request):

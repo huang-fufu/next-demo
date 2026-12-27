@@ -1,5 +1,5 @@
 
-
+import json
 import sqlite3
 from pathlib import Path
 from config import get_settings
@@ -24,6 +24,18 @@ def init_db():
                 label      TEXT NOT NULL,
                 pinyin     TEXT,
                 art        TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+            
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS events (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                event      TEXT NOT NULL,
+                props      TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -61,5 +73,17 @@ def list_analyses(session_id, limit=20):
             (session_id, limit),
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def save_event(event, props, session_id):
+    conn = get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO events (session_id, event, props) VALUES (?, ?, ?)",
+            (session_id, event, json.dumps(props, ensure_ascii=False)),
+        )
+        conn.commit()
     finally:
         conn.close()

@@ -4,7 +4,15 @@ import { useEffect, useState } from "react";
 
 // 后端地址从 .env.local / .env.production 读取；留空时走相对路径（Nginx 反代）
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
-
+function track(event, props = {}) {
+  fetch(`${API_BASE}/api/track`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event, props }),
+    keepalive: true,
+  }).catch(() => {});
+}
 // ── 联调前先用本地占位数据，字段名与后端接口保持一致 ─────────────────
 // GET  http://localhost:8000/api/profile
 //   → { heroTitle, heroSubtitle }
@@ -40,8 +48,11 @@ export default function Home() {
           credentials: "include",
         });
         if (!resp.ok) return;
-        const data = await resp.json();
-        if (!cancelled) setHistoryList(data);
+         const data = await resp.json();
+        if (!cancelled) {
+          setHistoryList(data);
+          track("page_view", { historyCount: data.length });
+        }
       } catch (err) {
         console.error("加载历史失败:", err);
       }
@@ -57,25 +68,31 @@ export default function Home() {
     const value = text.trim();
     if (!value) return;
 
+    const textLen = value.length;
+    track("analyze_submit", { textLen });
+
     try {
-    const resp = await fetch(`${API_BASE}/api/analyze`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: value }),
-    });
+      const resp = await fetch(`${API_BASE}/api/analyze`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: value }),
+      });
 
-    if (!resp.ok) {
-      console.error("请求失败", resp.status, await resp.text());
-      return;
+      if (!resp.ok) {
+        track("analyze_fail", { status: resp.status, textLen });
+        console.error("请求失败", resp.status, await resp.text());
+        return;
+      }
+
+      const data = await resp.json();
+      setResult(data);
+      track("analyze_success", { textLen });
+    } catch (err) {
+      track("analyze_fail", { reason: "network", textLen });
+      console.error("请求出错:", err);
     }
-
-    const data = await resp.json();
-    setResult(data);
-  } catch (err) {
-    console.error("请求出错:", err);
   }
-}
   
 
   return (

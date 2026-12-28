@@ -54,3 +54,5 @@ background/*.db
 .env*
 !.env.example
 background/.env
+
+background/*.db.bak

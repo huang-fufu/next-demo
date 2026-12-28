@@ -1,89 +1,71 @@
-
 import json
-import sqlite3
-from pathlib import Path
+
+from psycopg import connect
+from psycopg.rows import dict_row
+
 from config import get_settings
 
-DB_PATH = Path(__file__).parent / get_settings().db_path
-
 def get_conn():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return connect(get_settings().database_url, row_factory=dict_row)
 
 def init_db():
-    conn = get_conn()
-    try:
+    with get_conn() as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS analyses (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                 session_id TEXT NOT NULL,
                 text       TEXT NOT NULL,
-                score      REAL NOT NULL,
+                score      DOUBLE PRECISION NOT NULL,
                 label      TEXT NOT NULL,
                 pinyin     TEXT,
                 art        TEXT,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
             """
-            
         )
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS events (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                 session_id TEXT NOT NULL,
                 event      TEXT NOT NULL,
                 props      TEXT,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
             """
         )
-        conn.commit()
-    finally:
-        conn.close()
 
 def save_analysis(text, score, label, pinyin, art, session_id):
-    conn = get_conn()
-    try:
+    with get_conn() as conn:
         conn.execute(
             """
             INSERT INTO analyses (session_id, text, score, label, pinyin, art)
-            VALUES (?, ?, ?, ?, ?,?)
+            VALUES (%s, %s, %s, %s, %s, %s)
             """,
             (session_id, text, score, label, pinyin, art),
         )
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def list_analyses(session_id, limit=20):
-    conn = get_conn()
-    try:
+    with get_conn() as conn:
         rows = conn.execute(
             """
-            SELECT id, text, score, label, pinyin, created_at
+            SELECT id, text, score, label, pinyin,
+                   to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS created_at
             FROM analyses
-            WHERE session_id = ?
+            WHERE session_id = %s
             ORDER BY id DESC
-            LIMIT ?
+            LIMIT %s
             """,
             (session_id, limit),
         ).fetchall()
-        return [dict(r) for r in rows]
-    finally:
-        conn.close()
-
+        return rows
 
 def save_event(event, props, session_id):
-    conn = get_conn()
-    try:
+    with get_conn() as conn:
         conn.execute(
-            "INSERT INTO events (session_id, event, props) VALUES (?, ?, ?)",
+            "INSERT INTO events (session_id, event, props) VALUES (%s, %s, %s)",
             (session_id, event, json.dumps(props, ensure_ascii=False)),
         )
-        conn.commit()
-    finally:
-        conn.close()
+        

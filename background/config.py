@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     port: int = 8000
     allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     db_path: str = "app.db"
+    database_url: str = "postgresql://nextdemo:devpass@127.0.0.1:5432/nextdemo"
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     log_level: str = "INFO"

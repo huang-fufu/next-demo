@@ -1,4 +1,4 @@
-nname: 发布 next-demo
+name: 发布 next-demo
 
 on:
   push:

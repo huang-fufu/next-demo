@@ -48,7 +48,7 @@ jobs:
           printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
           printf '%s\n' 'BatchMode yes' 'StrictHostKeyChecking yes' > ~/.ssh/config
 
-           - name: 在服务器上更新后端
+      - name: 在服务器上更新后端
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
@@ -64,6 +64,7 @@ jobs:
           systemctl restart next-demo-api
           sleep 2
           curl -fsS http://127.0.0.1:8081/api/me > /dev/null'
+
       - name: 上传前端构建产物
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}

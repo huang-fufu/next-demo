@@ -19,6 +19,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: 准备 Node.js
         uses: actions/setup-node@v4
@@ -48,18 +49,22 @@ jobs:
           printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
           printf '%s\n' 'BatchMode yes' 'StrictHostKeyChecking yes' > ~/.ssh/config
 
+      - name: 把代码打包传到服务器
+        env:
+          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+        run: |
+          git bundle create /tmp/next-demo.bundle main
+          scp -q /tmp/next-demo.bundle "$server:/tmp/next-demo.bundle"
+
       - name: 在服务器上更新后端
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
           ssh "$server" 'set -e
           cd /root/next-demo
-          for i in 1 2 3; do
-            git pull --ff-only && break
-            echo "git pull 第 $i 次失败，5 秒后重试"
-            sleep 5
-            test "$i" -lt 3
-          done
+          git fetch /tmp/next-demo.bundle main
+          git merge --ff-only FETCH_HEAD
+          rm -f /tmp/next-demo.bundle
           background/.venv/bin/pip install -q -r background/requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
           systemctl restart next-demo-api
           sleep 2

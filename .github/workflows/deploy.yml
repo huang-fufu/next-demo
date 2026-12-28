@@ -48,12 +48,22 @@ jobs:
           printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
           printf '%s\n' 'BatchMode yes' 'StrictHostKeyChecking yes' > ~/.ssh/config
 
-      - name: 在服务器上更新后端
+           - name: 在服务器上更新后端
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
-          ssh "$server" "cd /root/next-demo && git pull --ff-only && background/.venv/bin/pip install -q -r background/requirements.txt -i https://mirrors.aliyun.com/pypi/simple/ && systemctl restart next-demo-api && sleep 2 && curl -fsS http://127.0.0.1:8081/api/me > /dev/null"
-
+          ssh "$server" 'set -e
+          cd /root/next-demo
+          for i in 1 2 3; do
+            git pull --ff-only && break
+            echo "git pull 第 $i 次失败，5 秒后重试"
+            sleep 5
+            test "$i" -lt 3
+          done
+          background/.venv/bin/pip install -q -r background/requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+          systemctl restart next-demo-api
+          sleep 2
+          curl -fsS http://127.0.0.1:8081/api/me > /dev/null'
       - name: 上传前端构建产物
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
